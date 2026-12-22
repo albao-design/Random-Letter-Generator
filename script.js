@@ -16,7 +16,8 @@ let effects = {
     blur: 0,
     spacing: 0,
     stretch: 100,
-    size: 64,
+    size: 64,          // in pixels, worked out from sizePercent for the current word and screen
+    sizePercent: 50,   // the Size slider: percent of the biggest size that fits (100 = Max)
     strokeWeight: 0,
     tilt: 0
 };
@@ -122,6 +123,10 @@ function fitCanvasToContainer() {
 }
 
 function draw() {
+    // Size is a percent of the biggest size that fits, so work out the pixel size each frame
+    // (follows the message, Stretch, Spacing and screen size without moving the slider)
+    updateSizePx();
+
     if (animationState.playing) {
         // deltaTime is capped so returning to a background tab doesn't jump ahead
         animationState.time += Math.min(deltaTime, 100) * animationState.speed;
@@ -340,6 +345,60 @@ function drawScene(g, opts) {
 // How much to scale blur by (1 on screen; larger when letters are scaled up for video)
 let blurScale = 1;
 
+// Stroke Weight slider is in pixels
+function strokePx() {
+    return effects.strokeWeight;
+}
+
+// Size slider is a percentage of Max: convert it to pixels for the current word and screen.
+// Before any message is generated, Max falls back to 20% of the screen's smaller side.
+const SIZE_FALLBACK_VMIN = 20;
+function updateSizePx() {
+    const fallback = SIZE_FALLBACK_VMIN * Math.min(window.innerWidth, window.innerHeight) / 100;
+    const maxPx = sizeCapacityPx() || fallback;
+    effects.size = Math.max(1, maxPx * effects.sizePercent / 100);
+}
+
+// The largest letter size (in px) at which the current word still fits the canvas
+// without being shrunk. Width and height scale with size, so this doesn't depend on
+// where the slider is right now.
+function sizeCapacityPx() {
+    if (!generatedLetters.length) return null;
+    const p = p5.instance;
+    const S = 100; // measure at a reference size; widths scale evenly with size
+    // Measured at normal width (Stretch 100%), so Stretch changes how long the word is
+    // instead of the Size shrinking to make up for it
+    const sx = 1;
+    let lettersWidth = 0;
+    let tallestFactor = 0;
+    p.push();
+    generatedLetters.forEach(l => {
+        if (l.isSpace) { lettersWidth += S * 0.4 * sx; return; }
+        p.textFont(cssFont(l.font));
+        p.textSize(S * l.sizeFactor);
+        lettersWidth += p.textWidth(l.char) * sx;
+        tallestFactor = Math.max(tallestFactor, l.sizeFactor);
+    });
+    p.pop();
+    const spacingWidth = effects.spacing * Math.max(0, generatedLetters.length - 1);
+    const widthPerPx = lettersWidth / S;
+    // Letters always keep at least 40% of the width, even with very wide Spacing
+    // (anything left over is handled by shrinking the whole word to fit)
+    const available = width - 80;
+    const forLetters = Math.max(available - spacingWidth, available * 0.4);
+    const byWidth = forLetters / Math.max(widthPerPx, 0.0001);
+    const byHeight = (height * 0.7) / Math.max(tallestFactor * 1.2, 0.0001);
+    return Math.max(1, Math.min(byWidth, byHeight));
+}
+
+// The Size readout says "Max" at 100%, otherwise the percentage
+function updateSizeLabel() {
+    const slider = document.getElementById('size');
+    const label = document.getElementById('sizeValue');
+    if (!slider || !label) return;
+    label.textContent = parseFloat(slider.value) >= 100 ? t('sizeMax') : slider.value + '%';
+}
+
 // Current horizontal stretch for each letter (the Stretch slider, animated by Rubberband)
 let letterStretch = 1;
 
@@ -413,7 +472,7 @@ function drawLetter(g, it, x, letterIndex, t, type) {
             // Doubled because the letter covers the inner half.
             g.noFill();
             g.stroke(inkColor());
-            g.strokeWeight(effects.strokeWeight * 2);
+            g.strokeWeight(strokePx() * 2);
             g.strokeJoin(ROUND); // rounded corners: no spikes on sharp points
             g.text(l.char, 0, 0);
 
@@ -450,7 +509,7 @@ function drawBlurredText(g, ch, outlined) {
         ctx.shadowColor = hex(ink);
         g.noFill();
         g.stroke(ink);
-        g.strokeWeight(effects.strokeWeight * 2);
+        g.strokeWeight(strokePx() * 2);
         g.strokeJoin(ROUND); // rounded corners: no spikes on sharp points
         g.text(ch, away, 0);
 
@@ -855,7 +914,7 @@ function setupSliders() {
         { id: 'blur', property: 'blur', suffix: 'px' },
         { id: 'spacing', property: 'spacing', suffix: 'px' },
         { id: 'stretch', property: 'stretch', suffix: '%' },
-        { id: 'size', property: 'size', suffix: 'px' },
+        { id: 'size', property: 'sizePercent', suffix: '%' },
         { id: 'strokeWeight', property: 'strokeWeight', suffix: 'px' },
         { id: 'tilt', property: 'tilt', suffix: '°' }
     ];
@@ -873,6 +932,13 @@ function setupSliders() {
             if (valueSpan) valueSpan.textContent = this.value + suffix;
         });
     });
+
+    // Size slider is a percent of Max; letters are drawn in pixels for the current word and screen
+    updateSizePx();
+    document.getElementById('size').addEventListener('input', updateSizePx);
+    document.getElementById('size').addEventListener('input', updateSizeLabel);
+    window.addEventListener('resize', updateSizePx);
+    updateSizeLabel();
 
     const speedSlider = document.getElementById('animationSpeed');
     if (speedSlider) {
@@ -987,6 +1053,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('languagechange-app', () => {
         renderExportStatus();
         updateMp4ButtonLabel();
+        updateSizeLabel();
     });
 
     updateMp4ButtonLabel();
