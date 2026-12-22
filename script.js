@@ -148,7 +148,9 @@ function draw() {
         textAlign(CENTER, CENTER);
         textFont('Arial');
         textSize(16);
-        text(window.fontsReady ? t('emptyCanvas') : t('loadingFonts'), width / 2, height / 2);
+        // The controls sit on the left on computers and below the canvas on phones/tablets
+        const below = window.matchMedia('(max-width: 768px)').matches;
+        text(window.fontsReady ? t(below ? 'emptyCanvasMobile' : 'emptyCanvas') : t('loadingFonts'), width / 2, height / 2);
     }
 }
 
@@ -569,11 +571,20 @@ function updateExportButtons() {
     const hasNote = generatedLetters.length > 0;
     const hasAnimation = animationState.type !== 'none';
     document.getElementById('exportPngBtn').disabled = !hasNote;
-    document.getElementById('exportMp4Btn').disabled = !hasNote || !hasAnimation || videoBusy;
+    // MP4 is always made on white (or black with Invert): no transparent video
+    document.getElementById('exportMp4Btn').disabled =
+        !hasNote || !hasAnimation || videoBusy || transparentBackground;
 
-    if (hasNote && !hasAnimation && !lastStatus) setExportStatus('mp4Hint');
-    if ((hasAnimation || !hasNote) && lastStatus && lastStatus.key === 'mp4Hint') setExportStatus(null);
+    // Hint under the buttons saying why MP4 can't be made right now
+    let hint = null;
+    if (hasNote && !hasAnimation) hint = 'mp4Hint';
+    else if (hasNote && transparentBackground) hint = 'mp4NoTransparent';
+    const showingHint = lastStatus && EXPORT_HINTS.includes(lastStatus.key);
+    if (hint && (!lastStatus || showingHint)) setExportStatus(hint);
+    else if (!hint && showingHint) setExportStatus(null);
 }
+
+const EXPORT_HINTS = ['mp4Hint', 'mp4NoTransparent'];
 
 // Status line under the export buttons. Messages are stored by name (see translations.js)
 // so they switch language along with everything else.
@@ -687,7 +698,6 @@ const VIDEO_SIZE = 1080;
 const VIDEO_FPS = 30;
 const VIDEO_TARGET_MS = 8000;
 const SHUFFLE_VIDEO_ROTATIONS = 3; // Shuffle videos: exactly 3 full cycles through the 6 font mixes
-const CHROMA_GREEN = [0, 255, 0]; // green-screen background used when "Transparent" is ticked
 const H264_CODECS = ['avc1.640028', 'avc1.4d0028', 'avc1.420028']; // High, Main, Baseline
 
 let preparedVideo = null; // finished video waiting for the user to tap "Save MP4" (phones)
@@ -783,7 +793,7 @@ async function shareVideo() {
 
 async function exportMP4() {
     if (preparedVideo) return shareVideo();
-    if (!generatedLetters.length || animationState.type === 'none' || videoBusy) return;
+    if (!generatedLetters.length || animationState.type === 'none' || videoBusy || transparentBackground) return;
 
     if (!window.VideoEncoder || !window.VideoFrame || !window.Mp4Muxer) {
         setExportStatus('mp4Unsupported');
@@ -801,7 +811,6 @@ async function exportMP4() {
 
     const type = animationState.type;
     const timeline = videoTimeline(type);
-    const greenScreen = transparentBackground; // MP4 can't be see-through, so use a green screen
     const g = createGraphics(VIDEO_SIZE, VIDEO_SIZE);
     g.pixelDensity(1);
 
@@ -833,7 +842,6 @@ async function exportMP4() {
                 animate: true,
                 type,
                 transparent: false,
-                background: greenScreen ? CHROMA_GREEN : null,
                 fill: true
             });
             const frame = new VideoFrame(g.elt, {
@@ -857,19 +865,18 @@ async function exportMP4() {
         muxer.finalize();
 
         const seconds = (timeline.frames / VIDEO_FPS).toFixed(1);
-        const name = greenScreen ? fileName('mp4').replace(/\.mp4$/, '-greenscreen.mp4') : fileName('mp4');
+        const name = fileName('mp4');
         const file = new File([muxer.target.buffer], name, { type: 'video/mp4' });
-        const tip = greenScreen ? 'chromaTip' : null;
 
         if (shouldUseShareSheet(file)) {
             // Phones need a fresh tap to open the share sheet
             preparedVideo = file;
             btn.classList.add('ready');
             updateMp4ButtonLabel();
-            setExportStatus('videoReady', { s: seconds }, tip);
+            setExportStatus('videoReady', { s: seconds });
         } else {
             downloadBlob(file, file.name);
-            setExportStatus('mp4Saved', { s: seconds }, tip);
+            setExportStatus('mp4Saved', { s: seconds });
         }
     } catch (err) {
         console.error(err);
@@ -1039,6 +1046,9 @@ document.addEventListener('DOMContentLoaded', function () {
     transparentBox.addEventListener('change', function () {
         transparentBackground = this.checked;
         document.querySelector('.canvas-container').classList.toggle('transparent-preview', this.checked);
+        // Old export messages no longer apply; MP4 turns off while this is ticked
+        if (lastStatus && !EXPORT_HINTS.includes(lastStatus.key)) setExportStatus(null);
+        updateExportButtons();
     });
 
     document.getElementById('exportPngBtn').addEventListener('click', exportPNG);

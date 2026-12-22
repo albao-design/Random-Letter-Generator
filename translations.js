@@ -41,13 +41,15 @@ const TRANSLATIONS = {
         downloadMp4: 'Download MP4',
         saveMp4: 'Save MP4',
         invert: 'Invert (white on black)',
-        transparent: 'Transparent background (green screen for MP4)',
+        transparent: 'Transparent background (PNG only)',
 
         canvasAria: 'Generated letters display',
         loadingFonts: 'Loading fonts…',
-        emptyCanvas: 'Enter your message and click Generate',
+        emptyCanvas: 'Enter your message on the left and click Generate',
+        emptyCanvasMobile: 'Enter your message below and click Generate',
 
         mp4Hint: 'Pick an animation to export an MP4.',
+        mp4NoTransparent: 'MP4 videos have a white or black background. Untick Transparent background to export one.',
         pngSaved: 'PNG saved ({w} × {h}px)',
         pngShared: 'Done.',
         pngCancelled: 'Cancelled. Tap Download PNG to try again.',
@@ -56,7 +58,6 @@ const TRANSLATIONS = {
         mp4Error: 'The video couldn’t be created. Try a shorter message or reload the page.',
         videoReady: 'Video ready ({s}s). Tap Save MP4 to save or share it.',
         mp4Saved: 'MP4 saved ({s}s, 1080 × 1080).',
-        chromaTip: 'Use Chroma Key in your editing app to remove the green.',
         shareDone: 'Done. Tap Save MP4 again to share it somewhere else.',
         shareCancelled: 'Cancelled. Tap Save MP4 to try again.',
         mp4Downloaded: 'MP4 downloaded.'
@@ -102,13 +103,15 @@ const TRANSLATIONS = {
         downloadMp4: 'Descargar MP4',
         saveMp4: 'Guardar MP4',
         invert: 'Invertir (blanco sobre negro)',
-        transparent: 'Fondo transparente (pantalla verde en MP4)',
+        transparent: 'Fondo transparente (solo PNG)',
 
         canvasAria: 'Letras generadas',
         loadingFonts: 'Cargando fuentes…',
-        emptyCanvas: 'Escribe tu mensaje y presiona Generar',
+        emptyCanvas: 'Escribe tu mensaje a la izquierda y presiona Generar',
+        emptyCanvasMobile: 'Escribe tu mensaje abajo y presiona Generar',
 
         mp4Hint: 'Elige una animación para exportar un MP4.',
+        mp4NoTransparent: 'Los videos MP4 tienen fondo blanco o negro. Desmarca Fondo transparente para exportar uno.',
         pngSaved: 'PNG guardado ({w} × {h} px)',
         pngShared: 'Listo.',
         pngCancelled: 'Cancelado. Toca Descargar PNG para intentarlo de nuevo.',
@@ -117,7 +120,6 @@ const TRANSLATIONS = {
         mp4Error: 'No se pudo crear el video. Prueba con un mensaje más corto o recarga la página.',
         videoReady: 'Video listo ({s} s). Toca Guardar MP4 para guardarlo o compartirlo.',
         mp4Saved: 'MP4 guardado ({s} s, 1080 × 1080).',
-        chromaTip: 'Usa Chroma Key en tu app de edición para quitar el verde.',
         shareDone: 'Listo. Toca Guardar MP4 otra vez para compartirlo en otro lugar.',
         shareCancelled: 'Cancelado. Toca Guardar MP4 para intentarlo de nuevo.',
         mp4Downloaded: 'MP4 descargado.'
