@@ -856,3 +856,36 @@ body.menu-light .controls-panel::-webkit-scrollbar-thumb {
         background: white;
     }
 }
+
+/* BLINKING CURSOR: shown at the start of the empty message box until it's clicked or typed in
+   (on a computer the box is focused at the start, so its own cursor shows instead) */
+.input-section {
+    position: relative;
+}
+
+.fake-caret {
+    position: absolute;
+    width: 1px;
+    height: 17px;
+    background: #ffffff;
+    pointer-events: none;
+    animation: caret-blink 1.06s steps(1) infinite;
+}
+
+.fake-caret[hidden] {
+    display: none;
+}
+
+body.menu-light .fake-caret {
+    background: #111111;
+}
+
+@keyframes caret-blink {
+    50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fake-caret {
+        animation: none;
+    }
+}

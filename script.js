@@ -195,6 +195,7 @@ function randInt(min, max) {
     return min + Math.floor(Math.random() * (max - min + 1));
 }
 
+// Plain Math.PI, not p5's TWO_PI: this can run before p5 has started (when the fonts are ready first)
 function makeChaosParams(count) {
     const params = [];
     for (let i = 0; i < count; i++) {
@@ -203,12 +204,12 @@ function makeChaosParams(count) {
             ay: 0.12 + Math.random() * 0.28,         // vertical range
             kx1: randInt(1, 4), kx2: randInt(4, 8),  // whole-number speeds so the motion loops
             ky1: randInt(1, 4), ky2: randInt(4, 8),
-            px1: Math.random() * TWO_PI, px2: Math.random() * TWO_PI,
-            py1: Math.random() * TWO_PI, py2: Math.random() * TWO_PI,
+            px1: Math.random() * (2 * Math.PI), px2: Math.random() * (2 * Math.PI),
+            py1: Math.random() * (2 * Math.PI), py2: Math.random() * (2 * Math.PI),
             rot: (4 + Math.random() * 16) * (Math.random() < 0.5 ? -1 : 1), // degrees
-            kr: randInt(1, 4), pr: Math.random() * TWO_PI,
+            kr: randInt(1, 4), pr: Math.random() * (2 * Math.PI),
             scl: Math.random() * 0.18,
-            ks: randInt(1, 5), ps: Math.random() * TWO_PI
+            ks: randInt(1, 5), ps: Math.random() * (2 * Math.PI)
         });
     }
     return params;
@@ -891,6 +892,16 @@ async function exportMP4() {
 // ------------------------------------------------------------
 // Controls setup
 // ------------------------------------------------------------
+// Open or close one menu section (Text Effects, Animations, Export)
+function setSectionOpen(header, open) {
+    const content = header.nextElementSibling;
+    const chevron = header.querySelector('.chevron');
+    content.classList.toggle('expanded', open);
+    header.classList.toggle('expanded', open);
+    header.setAttribute('aria-expanded', String(open));
+    if (chevron) chevron.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
+}
+
 function setupCollapsible() {
     document.querySelectorAll('.section-header').forEach(header => {
         header.setAttribute('role', 'button');
@@ -898,12 +909,9 @@ function setupCollapsible() {
         header.setAttribute('aria-expanded', 'false');
 
         const toggle = () => {
-            const content = header.nextElementSibling;
-            const chevron = header.querySelector('.chevron');
-            const open = content.classList.toggle('expanded');
-            header.classList.toggle('expanded', open);
-            header.setAttribute('aria-expanded', String(open));
-            chevron.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
+            const open = !header.nextElementSibling.classList.contains('expanded');
+            // One section open at a time: opening one closes the others
+            document.querySelectorAll('.section-header').forEach(h => setSectionOpen(h, h === header && open));
         };
 
         header.addEventListener('click', toggle);
@@ -970,6 +978,23 @@ function updateCharCounter(textInput) {
     counter.classList.toggle('full', count >= MAX_CHARS);
 }
 
+// Blinking cursor at the start of the empty message box, so it reads as ready to type in.
+// It hides once the box is focused (its own cursor shows) or has text.
+function setupFakeCaret(box) {
+    const caret = document.getElementById('fakeCaret');
+    if (!caret) return;
+    function place() {
+        const cs = getComputedStyle(box);
+        caret.style.left = (box.offsetLeft + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)) + 'px';
+        caret.style.top = (box.offsetTop + parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth) + 1) + 'px';
+        caret.hidden = box.value !== '' || document.activeElement === box;
+    }
+    ['input', 'focus', 'blur'].forEach(ev => box.addEventListener(ev, place));
+    window.addEventListener('resize', place);
+    document.addEventListener('languagechange-app', place);
+    place();
+}
+
 function showLoading(show) {
     const el = document.getElementById('loadingIndicator');
     if (el) el.style.display = show ? 'flex' : 'none';
@@ -1021,6 +1046,13 @@ document.addEventListener('DOMContentLoaded', function () {
         updateCharCounter(textInput);
     });
     updateCharCounter(textInput);
+
+    // On a computer the message box is ready to type in straight away. Not on phones (the keyboard
+    // would pop up) and not when this page is shown inside another one (focusing would scroll that page).
+    if (window.top === window && window.matchMedia('(pointer: fine)').matches) {
+        textInput.focus({ preventScroll: true });
+    }
+    setupFakeCaret(textInput);   // after the focus, so only one cursor shows
 
     generateBtn.addEventListener('click', generateLetters);
     textInput.addEventListener('keydown', e => {
